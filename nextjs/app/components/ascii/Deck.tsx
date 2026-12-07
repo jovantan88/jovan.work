@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLenis } from "lenis/react";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { PROJECTS, type Project } from "../../lib/content";
 import { DECK_MAX_SHEETS, deckHeightSvh, deckProgress, dwell, scrollForSheet, sheetShift, skyAt } from "./deckMath";
 import styles from "./site.module.css";
@@ -17,10 +16,9 @@ import styles from "./site.module.css";
 type Printed = Project & { print: NonNullable<Project["print"]> };
 const projects = PROJECTS.filter((p): p is Printed => p.print !== undefined).slice(0, DECK_MAX_SHEETS - 1);
 const SHEETS = projects.length + 1;
-const pad = (n: number) => String(n).padStart(2, "0");
 const smooth = (n: number) => { const t = n < 0 ? 0 : n > 1 ? 1 : n; return t * t * (3 - 2 * t); };
 
-export default function Deck({ head, title }: { head: ReactNode; title: ReactNode }) {
+export default function Deck({ title }: { title: ReactNode }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const lenis = useLenis();
 
@@ -59,9 +57,9 @@ export default function Deck({ head, title }: { head: ReactNode; title: ReactNod
       if (index !== active) {
         active = index;
         rail.forEach((item, i) => item.toggleAttribute("data-active", i + 1 === index));
-        if (counter) counter.textContent = `${pad(Math.max(1, index))} / ${pad(SHEETS - 1)}`;
+        if (counter) counter.textContent = `${Math.max(1, index)} / ${SHEETS - 1}`;
       }
-      // once night has fallen, the head, rail and counter switch to ink
+      // once night has fallen, the rail and counter switch to ink
       const dark = skyAt(pe, SHEETS).night > 0.6;
       if (dark !== night) { night = dark; stage.toggleAttribute("data-night", dark); }
       // the rail and counter come in once the cover starts to turn
@@ -100,32 +98,31 @@ export default function Deck({ head, title }: { head: ReactNode; title: ReactNod
   return (
     <div ref={trackRef} className={styles.deckTrack} style={{ height: `${deckHeightSvh(SHEETS).toFixed(1)}svh` }}>
       <div className={styles.deck} data-deck>
-        {head}
         {/* where the stage prints each project's artwork */}
         <div className={styles.deckPrint} data-deck-print aria-hidden="true" />
 
         {/* sheet 0, the cover */}
         <div className={styles.deckCover} data-sheet>
           {title}
-          <p className={styles.journeyHint}>scroll to explore <ArrowDown size={13} aria-hidden="true" /></p>
+          <p className={styles.journeyHint}>scroll to explore</p>
         </div>
 
         <ol className={styles.deckSheets}>
-          {projects.map((project, i) => {
+          {projects.map(project => {
             const [name, subtitle] = project.title.split(" — ");
             return (
               <li key={project.print}>
                 <article className={styles.sheetCard} data-sheet data-print={project.print} aria-labelledby={`sheet-${project.print}`}>
-                  <div className={styles.sheetMeta}><span>fig. {pad(i + 1)}</span><span>{project.category}</span></div>
-                  <h3 id={`sheet-${project.print}`}>{name}{subtitle && <em>{subtitle}</em>}</h3>
+                  <h3 id={`sheet-${project.print}`}>{name}{subtitle && <span>{subtitle}</span>}</h3>
+                  <p className={styles.sheetKind}>{project.category}</p>
                   <p>{project.summary ?? project.desc}</p>
                   <ul className={styles.sheetTags} aria-label="Technologies and topics">
                     {project.tags.map(tag => <li key={tag}>{tag}</li>)}
                   </ul>
                   <div className={styles.sheetLinks}>
-                    {project.link && <a href={project.link} target="_blank" rel="noopener noreferrer" aria-label={`Try ${name}`}>try it <ArrowUpRight size={13} aria-hidden="true" /></a>}
-                    {project.code && <a href={project.code} target="_blank" rel="noopener noreferrer" aria-label={`${name} source code`}>code <ArrowUpRight size={13} aria-hidden="true" /></a>}
-                    {project.submission && <a href={project.submission} target="_blank" rel="noopener noreferrer" aria-label={`${name} Devpost submission`}>devpost <ArrowUpRight size={13} aria-hidden="true" /></a>}
+                    {project.link && <a href={project.link} target="_blank" rel="noopener noreferrer" aria-label={`Try ${name}`}>try it</a>}
+                    {project.code && <a href={project.code} target="_blank" rel="noopener noreferrer" aria-label={`${name} source code`}>code</a>}
+                    {project.submission && <a href={project.submission} target="_blank" rel="noopener noreferrer" aria-label={`${name} Devpost submission`}>devpost</a>}
                   </div>
                 </article>
               </li>
@@ -136,11 +133,11 @@ export default function Deck({ head, title }: { head: ReactNode; title: ReactNod
         <nav className={styles.deckRail} data-deck-chrome aria-label="Projects">
           {projects.map((project, i) => (
             <button key={project.print} type="button" data-deck-rail onClick={() => goTo(i + 1)} aria-label={`Show ${project.title}`}>
-              <b>{pad(i + 1)}</b> {project.title.split(" — ")[0].toLowerCase()}
+              {project.title.split(" — ")[0].toLowerCase()}
             </button>
           ))}
         </nav>
-        <p className={styles.deckCount} data-deck-chrome aria-hidden="true">fig. <span data-deck-count>{pad(1)} / {pad(SHEETS - 1)}</span></p>
+        <p className={styles.deckCount} data-deck-chrome aria-hidden="true"><span data-deck-count>1 / {SHEETS - 1}</span></p>
       </div>
     </div>
   );

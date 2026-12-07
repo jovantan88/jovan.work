@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { EXPERIENCES } from "../../lib/content";
 import { INTRO_SPAN, NARROW, P_START, cardSpot, dwell, journeyHeightSvh, journeyProgress, scrollForStop, sideOf } from "./journeyMath";
 import styles from "./site.module.css";
@@ -13,12 +12,11 @@ import styles from "./site.module.css";
  * ASCII, and morphs one logo into the next as it crosses over (see journeyMath.ts).
  */
 
-const pad = (n: number) => String(n).padStart(2, "0");
 const yearOf = (period: string) => period.match(/\d{4}/)?.[0] ?? "";
 const clamp01 = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : n);
 const smooth = (n: number) => { const t = clamp01(n); return t * t * (3 - 2 * t); };
 
-export default function Journey({ head }: { head: ReactNode }) {
+export default function Journey() {
   const sectionRef = useRef<HTMLElement>(null);
   const count = EXPERIENCES.length;
 
@@ -75,7 +73,7 @@ export default function Journey({ head }: { head: ReactNode }) {
       if (index !== active) {
         active = index;
         rail.forEach((item, i) => item.toggleAttribute("data-active", i === index));
-        if (counter) counter.textContent = `${pad(index + 1)} / ${pad(count)}`;
+        if (counter) counter.textContent = `${index + 1} / ${count}`;
       }
       if (fill) fill.style.transform = `scaleX(${clamp01((pe + 1) / count).toFixed(4)})`;
       if (intro) {
@@ -122,24 +120,23 @@ export default function Journey({ head }: { head: ReactNode }) {
       aria-labelledby="experience-title"
     >
       <div className={styles.journey} data-journey>
-        {head}
         <div className={styles.journeyIntro} data-journey-intro>
-          <h2 id="experience-title" className={styles.display}>where i&apos;ve been <em>building.</em></h2>
-          <p className={styles.journeyHint}>scroll to travel <ArrowDown size={13} aria-hidden="true" /></p>
+          <h2 id="experience-title" className={styles.display}>where i&apos;ve been building.</h2>
+          <p className={styles.journeyHint}>scroll to travel</p>
         </div>
 
         <div className={styles.rail} data-journey-rail aria-hidden="true">
           <span className={styles.railTrack}><span className={styles.railFill} data-rail-fill /></span>
           <ol>
-            {EXPERIENCES.map((experience, index) => (
+            {EXPERIENCES.map(experience => (
               <li key={experience.company} data-rail>
-                <span><b>{pad(index + 1)}</b> {yearOf(experience.period)}</span>
+                <span>{yearOf(experience.period)}</span>
                 <span>{experience.company.toLowerCase()}</span>
               </li>
             ))}
           </ol>
         </div>
-        <p className={styles.journeyCount} aria-hidden="true">stop <span data-journey-count>{pad(1)} / {pad(count)}</span></p>
+        <p className={styles.journeyCount} aria-hidden="true"><span data-journey-count>1 / {count}</span></p>
 
         <ol className={styles.stops}>
           {EXPERIENCES.map((experience, index) => (
@@ -151,14 +148,13 @@ export default function Journey({ head }: { head: ReactNode }) {
                 data-logo={experience.company}
                 data-skills={experience.skills.join(" * ")}
               >
-                <div className={styles.stopMeta}><span>stop {pad(index + 1)}</span><span>{experience.period}</span></div>
                 <h3>{experience.company}</h3>
-                <p className={styles.role}>{experience.role}</p>
+                <p className={styles.role}><span>{experience.role}</span><span>{experience.period}</span></p>
                 <p>{experience.desc}</p>
                 <ul className={styles.tags}>{experience.skills.map(skill => <li key={skill}>{skill}</li>)}</ul>
                 {experience.link && (
                   <a className={styles.stopLink} href={experience.link.href} target="_blank" rel="noopener noreferrer">
-                    {experience.link.label} <ArrowUpRight size={13} aria-hidden="true" />
+                    {experience.link.label}
                   </a>
                 )}
               </article>

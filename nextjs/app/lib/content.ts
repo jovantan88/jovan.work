@@ -253,7 +253,7 @@ export const PROJECTS: Project[] = [
     title: "Seer — AI Image Detector",
     print: "iris",
     summary: "Spot AI-generated images with confidence scores and heatmaps that show where to look.",
-    category: "Submission · TikTok TechJam 2026",
+    category: "TikTok TechJam 2026",
     desc:
       "An AI-generated image detector that pairs confidence scores with heatmaps showing where generated content may be. Built for TikTok TechJam 2026, with an interactive dashboard for exploring predictions and model robustness.",
     tags: ["Next.js", "PyTorch", "DINOv3", "Computer vision"],
@@ -265,7 +265,7 @@ export const PROJECTS: Project[] = [
     title: "Showrunner",
     print: "reel",
     summary: "Turn a product URL into a narrated demo video, with AI planning, recording, and editing.",
-    category: "Hackathon · Daytona 2026",
+    category: "Daytona hackathon, 2026",
     desc:
       "Turn a product URL into a demo video. An AI crew plans the scenes, records the product in a Daytona sandbox, and edits the footage into an MP4 with voiceover, captions, and camera zooms.",
     tags: ["Next.js", "Daytona", "Playwright", "HyperFrames"],
@@ -275,7 +275,7 @@ export const PROJECTS: Project[] = [
     title: "SIMS — Society Simulator",
     print: "globe",
     summary: "Explore how different audiences might react to an idea with AI personas and a virtual society.",
-    category: "Hackathon · OpenAI Codex 2026",
+    category: "OpenAI Codex hackathon, 2026",
     desc:
       "A virtual focus group for exploring how different audiences might react to a public statement or idea. Research, persona, and simulation agents work together to model responses, with an interactive society graph and comparisons between runs.",
     tags: ["Next.js", "FastAPI", "AI agents", "Simulation"],
@@ -285,7 +285,7 @@ export const PROJECTS: Project[] = [
     title: "Career Snapshot SG",
     print: "stairs",
     summary: "Explore career paths, discover skill gaps, and find SkillsFuture upskilling opportunities.",
-    category: "Hackathon · PyCon SG 2026",
+    category: "PyCon SG hackathon, 2026",
     desc:
       "Find your next career move, starting with the skills you already have. Explore related roles, spot the gaps to work on, and identify opportunities for government-funded upskilling — all in a personal career snapshot and interactive map of Singapore's SkillsFuture data.",
     tags: ["Career exploration", "SkillsFuture"],
@@ -295,7 +295,7 @@ export const PROJECTS: Project[] = [
     title: "COCO — Your AI Wardrobe",
     print: "garment",
     summary: "Digitise your wardrobe, try outfits on a virtual you, and get styling ideas for your next trip.",
-    category: "Hackathon · TRAE 2026",
+    category: "TRAE hackathon, 2026",
     desc:
       "A little less 'nothing to wear.' Turn the clothes you own into a digital closet, mix pieces, and preview outfits on a virtual version of yourself. Save your favourite looks, share them with friends, or get outfit ideas for your next trip based on the weather and local style.",
     tags: ["Virtual try-on", "Personal styling"],
@@ -305,7 +305,7 @@ export const PROJECTS: Project[] = [
     title: "HackOMania",
     print: "map",
     summary: "An extension and app that bring event maps and collaborative chats into Reddit communities.",
-    category: "Hackathon · Honorable Mention",
+    category: "Hackathon, honorable mention",
     desc:
       "A web extension and app that dynamically injects event maps into subreddits, with GitHub auth and collaborative chat.",
     tags: ["Web extension", "Next.js"],
@@ -314,7 +314,7 @@ export const PROJECTS: Project[] = [
   },
   {
     title: "Solid Pods Hackathon",
-    category: "Hackathon · 2nd Place",
+    category: "Hackathon, 2nd place",
     desc:
       "Explored decentralized data solutions built on Solid Pods, taking 2nd place in a fast, competitive build environment.",
     tags: ["Decentralized web", "Solid Pods"],
@@ -322,7 +322,7 @@ export const PROJECTS: Project[] = [
   },
   {
     title: "AI CTF",
-    category: "Cybersecurity · AI",
+    category: "Cybersecurity, AI",
     desc:
       "5th place (University category) in GovTech's AI Capture The Flag, out of 500+ teams — adversarial problem-solving at the intersection of AI and security.",
     tags: ["AI", "Security", "CTF"],

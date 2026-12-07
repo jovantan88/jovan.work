@@ -144,7 +144,6 @@ export default function Loader({ done, step }: { done: number; step: string }) {
       aria-label={lifting ? "Loaded" : "Loading"}
     >
       <div className={styles.inner}>
-        <p className={styles.kicker}>[ jovan.work ] <span>{"// printing v6"}</span></p>
         <pre ref={art} className={styles.art} aria-hidden="true" dangerouslySetInnerHTML={FIRST} />
         <div className={styles.meter} aria-hidden="true">
           <span>[</span><span ref={bar} className={styles.bar}>{"-".repeat(BAR)}</span><span>]</span>

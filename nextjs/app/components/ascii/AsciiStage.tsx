@@ -6,6 +6,7 @@ import {
 } from "./stageShader";
 import { INTRO_SPAN, LOGO_FILL, NARROW, P_START, dwell, journeyProgress, logoAt } from "./journeyMath";
 import { LOGO_AR, buildLogoAtlas } from "./logoField";
+import { cube } from "./cube";
 import { DECK_MAX_SHEETS, DECK_NARROW, DECK_PAN, boxIn, buildPrintTiles, deckProgress, skyAt } from "./deckMath";
 import { buildNameField } from "./nameField";
 
@@ -40,7 +41,7 @@ const IDLE_MS = 33;               // ~30 fps while nothing is scrolling
 const INTRO_MS = 1900;
 const ANCHORS = ["portrait", "cube", "hand", "name"] as const;
 const NAME_MIN_PX = 120;          // a line box shorter than this won't read in ASCII, so the page keeps its text
-const COLORS = { paper: "#f1ece1", ink: "#16140f", rust: "#b4532a", rustInv: "#e07a45" };
+const COLORS = { paper: "#f3f3f1", ink: "#141413", rust: "#b4532a", rustInv: "#e07a45" };
 const PORTRAIT_SRC = "/jovan-ascii.webp";
 const ORBIT = { rx: 0.6, ry: 0.62, ryNarrow: 0.5, tilt: 0.12 };  // skills ring round the logo: radii as shares of the logo frame's width and height, tilt
 
@@ -189,7 +190,8 @@ export default function AsciiStage({
     const vista = new Float32Array(4);
     const printBox = new Float32Array(DECK_MAX_SHEETS * 4);
     const journeyStage = document.querySelector<HTMLElement>("[data-journey]");
-    const journeyHead = journeyStage?.firstElementChild instanceof HTMLElement ? journeyStage.firstElementChild : null;
+    // the pinned stages pad their top to clear the fixed bar: nothing is drawn above that line
+    const padTop = (el: HTMLElement | null) => (el ? parseFloat(getComputedStyle(el).paddingTop) || 0 : 0);
     const morph = { x: 0, y: 0, size: 1, presence: 0, from: 0, to: 0, w: 0, spin: 0, dir: 1 };
     // The skills ring, traced cell by cell around the current card (see traceRing).
     const trace = {
@@ -333,9 +335,9 @@ export default function AsciiStage({
       const pe = dwell(p);
       // the stage is pinned in the middle of the section, and scrolls with it at either end
       const top = journeyStage ? journeyStage.getBoundingClientRect().top : rect.top;
-      // narrow screens: the logo fills the room between the section head and the card
+      // narrow screens: the logo fills the room between the top bar and the card
       const narrow = vw < NARROW ? {
-        headBottom: journeyHead ? journeyHead.offsetTop + journeyHead.offsetHeight : vh * 0.2,
+        headBottom: padTop(journeyStage) || vh * 0.2,
         cardHeights: stops.map(el => el.offsetHeight),
       } : undefined;
       const at = logoAt(pe, vw, vh, count, narrow);
@@ -448,12 +450,11 @@ export default function AsciiStage({
       vista.set([sky.night, sky.sun, sky.moon, sw * DECK_PAN]);
       vistaNight = sky.night > 0.75 && sr.top < 36 && sr.bottom > 36;
       const box = deckPrint ? boxIn(deckPrint, deckStage) : { x: 0, y: 0, w: sw, h: sh };
-      const head = deckStage.firstElementChild instanceof HTMLElement ? deckStage.firstElementChild : null;
-      const headBottom = head ? head.offsetTop + head.offsetHeight + 18 : 0;
+      const headBottom = padTop(deckStage) + 28;
       for (let k = 0; k < n; k++) {
         const top = Math.max(box.y, headBottom);
         let bottom = box.y + box.h;
-        // narrow screens: the print fills the room between the section head and the card
+        // narrow screens: the print fills the room between the top bar and the card
         if (sw < DECK_NARROW) bottom = Math.min(bottom, boxIn(sheetEls[k], deckStage).y - 14);
         printBox.set([box.x, top, box.w, Math.max(0, bottom - top)], k * 4);
       }
@@ -580,6 +581,11 @@ export default function AsciiStage({
       gl.uniform4fv(fu.uObjRect, objRect);
       gl.uniform2fv(fu.uObjState, objState);
       gl.uniform2fv(fu.uLoc, loc);
+      // the cube: how it is turned, and the move under way (cube.ts)
+      const cv = cube.frame(now, loc[0], reduced);
+      gl.uniform2f(fu.uCubeAng, cv.pitch, cv.yaw);
+      gl.uniform3fv(fu.uCubeTwist, cv.twist);
+      gl.uniform1iv(fu.uCubeState, cv.state);
       gl.uniform3f(fu.uPtr, ptr.x, ptr.y, ptr.s);
       gl.uniform1f(fu.uIntro, intro);
       gl.uniform1f(fu.uPortraitAspect, portraitAspect);
@@ -694,7 +700,7 @@ export default function AsciiStage({
       ptr.s += (ptr.ts - ptr.s) * k * 0.6;
       const scrolled = window.scrollY !== lastScroll;
       // Scrolling redraws every frame so the seams and anchors never lag the page.
-      const busy = dirty || scrolled || introStart >= 0;
+      const busy = dirty || scrolled || introStart >= 0 || cube.active();
       if (!busy && now - lastDraw < (reduced ? 250 : IDLE_MS)) return;
       dirty = false;
       lastScroll = window.scrollY;

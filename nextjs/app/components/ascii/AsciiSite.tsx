@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowUp, ArrowUpRight } from "lucide-react";
-import { ABOUT, CAPABILITIES, SITE, STATS } from "../../lib/content";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { ABOUT, CAPABILITIES, SITE } from "../../lib/content";
 import AsciiStage from "./AsciiStage";
+import CubePad from "./CubePad";
 import Hud, { type Act } from "./Hud";
 import Journey from "./Journey";
 import Loader from "./Loader";
 import Deck from "./Deck";
-import Scramble from "./Scramble";
 import styles from "./site.module.css";
 
 // Order matters: the stage reads [data-act] sections in this order.
@@ -48,40 +47,12 @@ const SIDES = [
   },
 ];
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
-function SectionHead({ index, title, note }: { index: number; title: string; note: string }) {
-  return (
-    <div className={styles.sectionHead}>
-      <span><b>[ {pad(index)} ]</b> <Scramble text={title} /></span>
-      <span>{"// "}<Scramble text={note} /></span>
-    </div>
-  );
-}
-
 export default function AsciiSite({ className }: { className?: string }) {
-  const root = useRef<HTMLDivElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const [stageOn, setStageOn] = useState(false);
   const [load, setLoad] = useState({ done: 0, step: "waking the printer" });
   const [side, setSide] = useState(0);
   const current = SIDES[side];
-
-  // Blocks marked [data-reveal] rise in once, the first time they come into view.
-  useEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    el.dataset.js = "";
-    const io = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add(styles.in);
-        io.unobserve(entry.target);
-      }
-    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
-    el.querySelectorAll("[data-reveal]").forEach(node => io.observe(node));
-    return () => io.disconnect();
-  }, []);
 
   function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     let next = index;
@@ -96,46 +67,44 @@ export default function AsciiSite({ className }: { className?: string }) {
   }
 
   return (
-    <div ref={root} className={`${styles.site} ${className ?? ""}`} data-stage={stageOn ? "on" : undefined}>
+    <div className={`${styles.site} ${className ?? ""}`} data-stage={stageOn ? "on" : undefined}>
       <Loader done={load.done} step={load.step} />
       <AsciiStage className={styles.stage} onReady={setStageOn} onProgress={(done, step) => setLoad({ done, step })} />
       <a href="#main-content" className="skip-link">Skip to content</a>
       <Hud acts={ACTS} />
 
       <main id="main-content" className={styles.main} tabIndex={-1}>
-        {/* 01 hello: the portrait is drawn by the stage into the anchor */}
+        {/* hello: the portrait is drawn by the stage into the anchor */}
         <section id="hello" data-act className={`${styles.section} ${styles.hero}`} aria-labelledby="hello-title">
           <div className={styles.heroCopy}>
-            <p className={styles.kicker}><Scramble text="[ 01 ] // hello, world" /></p>
-            <h1 id="hello-title" className={styles.heroTitle} data-reveal>
+            <h1 id="hello-title" className={styles.heroTitle}>
               <span>hey, i&apos;m</span>
               {/* drawn by the stage in 3D ASCII; the text itself stays for readers and selection */}
-              <span className={styles.heroName} data-anchor="name"><em>Jovan</em> Tan.</span>
+              <span className={styles.heroName} data-anchor="name">Jovan.</span>
             </h1>
-            <p className={styles.lede} data-reveal>
+            <p className={styles.lede}>
               a developer turning complex ai and data into products people actually use.
               welcome to my little larp corner of the internet.
             </p>
-            <div className={styles.ctas} data-reveal>
-              <a href="#work" className={styles.btnInk}>see the work <ArrowDown size={15} aria-hidden="true" /></a>
-              <a href="#contact" className={styles.btnLine}>say hi <ArrowUpRight size={15} aria-hidden="true" /></a>
+            <div className={styles.ctas}>
+              <a href="#work" className={styles.btnInk}>see the work</a>
+              <a href="#contact" className={styles.btnLine}>say hi</a>
             </div>
           </div>
           <div className={styles.portrait} data-anchor="portrait" role="img" aria-label="Jovan, drawn in text characters" />
           <div className={styles.heroMeta}>
-            <span>{SITE.location} · NUS Business AI Systems</span>
-            <span>portfolio v6 · 2026</span>
+            <span>{SITE.location}, NUS Business AI Systems</span>
+            <span>portfolio v6, 2026</span>
             <span>scroll<span className={styles.caret}>_</span></span>
           </div>
         </section>
 
-        {/* 02 about: a puzzle cube twists a layer at a time as you scroll */}
+        {/* about: a puzzle cube to turn and solve */}
         <section id="about" data-act className={styles.section} aria-labelledby="about-title">
-          <SectionHead index={2} title="about" note="a little introduction" />
           <div className={styles.aboutGrid}>
             <div>
-              <h2 id="about-title" className={styles.display} data-reveal>i build to learn, and learn to <em>build better.</em></h2>
-              <div className={styles.terminal} data-reveal>
+              <h2 id="about-title" className={styles.display}>i build to learn, and learn to build better.</h2>
+              <div className={styles.terminal}>
                 <div className={styles.termTabs} role="tablist" aria-label="Get to know Jovan">
                   {SIDES.map((s, index) => (
                     <button
@@ -164,65 +133,56 @@ export default function AsciiSite({ className }: { className?: string }) {
               </div>
             </div>
             <div className={styles.aboutSide}>
-              <div className={styles.cube} data-anchor="cube" aria-hidden="true" />
-              <dl className={styles.stats}>
-                {STATS.map(stat => (
-                  <div key={stat.label}>
-                    <dt>{stat.label.toLowerCase()}</dt>
-                    <dd>{pad(stat.value)}{stat.suffix}</dd>
-                  </div>
-                ))}
-              </dl>
+              <CubePad />
+              <p className={styles.tally}>6 hackathon wins, 4+ years building, 2 internships and 1 braincell left.</p>
             </div>
           </div>
         </section>
 
-        {/* 03 experience: pinned flythrough down the tunnel, one gate per stop */}
-        <Journey head={<SectionHead index={3} title="experience" note="the journey so far" />} />
+        {/* experience: pinned, one card per stop, each company's logo drawn opposite it */}
+        <Journey />
 
-        {/* 04 work: a pinned stack of prints; each turns like a page to uncover the next */}
+        {/* work: a pinned landscape the projects travel through */}
         <section id="work" data-act className={styles.work} aria-labelledby="work-title">
           <Deck
-            head={<SectionHead index={4} title="work" note="made with curiosity" />}
             title={<>
-              <h2 id="work-title" className={styles.display}>things i&apos;ve put <em>into the world.</em></h2>
+              <h2 id="work-title" className={styles.display}>things i&apos;ve put into the world.</h2>
               <p className={styles.deckLede}>big brain ideas, weekend experiments, and a few sleepless nights.</p>
             </>}
           />
-          <div id="milestones" tabIndex={-1} className={styles.log} data-reveal>
+          <div id="milestones" tabIndex={-1} className={styles.log}>
             <p className={styles.prompt}>$ git log --milestones</p>
             <ul>
               {ABOUT.achievements.map(item => (
                 <li key={item.title}>
                   <span>{item.year}</span>
                   {item.href
-                    ? <a href={item.href} target="_blank" rel="noopener noreferrer">{item.title} <ArrowUpRight size={13} aria-hidden="true" /></a>
+                    ? <a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}</a>
                     : <span>{item.title}</span>}
                 </li>
               ))}
             </ul>
-            <a className={styles.more} href={SITE.github} target="_blank" rel="noopener noreferrer">more on github <ArrowUpRight size={13} aria-hidden="true" /></a>
+            <a className={styles.more} href={SITE.github} target="_blank" rel="noopener noreferrer">more on github</a>
           </div>
         </section>
 
-        {/* 05 contact: a hand waves hello */}
+        {/* contact: a hand waves hello */}
         <section id="contact" data-act className={`${styles.section} ${styles.contact}`} aria-labelledby="contact-title">
-          <SectionHead index={5} title="contact" note="good things start with a hello" />
           <div className={styles.contactInner}>
             <div className={styles.hand} data-anchor="hand" aria-hidden="true" />
-            <h2 id="contact-title" className={styles.contactTitle} data-reveal>say <em>hello.</em></h2>
-            <p data-reveal>want to do a hackathon? recruiting? or just want to chat? i&apos;m always open to new opportunities!</p>
-            <a className={styles.email} href={`mailto:${SITE.email}`}>{SITE.email} <ArrowUpRight size={17} aria-hidden="true" /></a>
+            <h2 id="contact-title" className={styles.contactTitle}>say hello.</h2>
+            <p>want to do a hackathon? recruiting? or just want to chat? i&apos;m always open to new opportunities!</p>
+            <a className={styles.email} href={`mailto:${SITE.email}`}>{SITE.email}</a>
             <ul className={styles.socials}>
-              <li><a href={SITE.github} target="_blank" rel="noopener noreferrer">github <ArrowUpRight size={13} aria-hidden="true" /></a></li>
-              <li><a href={SITE.linkedin} target="_blank" rel="noopener noreferrer">linkedin <ArrowUpRight size={13} aria-hidden="true" /></a></li>
-              <li><a href={`mailto:${SITE.email}`}>email <ArrowUpRight size={13} aria-hidden="true" /></a></li>
+              <li><a href={SITE.github} target="_blank" rel="noopener noreferrer">github</a></li>
+              <li><a href={SITE.linkedin} target="_blank" rel="noopener noreferrer">linkedin</a></li>
+              <li><a href={`mailto:${SITE.email}`}>email</a></li>
             </ul>
           </div>
           <footer className={styles.footer}>
             <span>© {new Date().getFullYear()} jovan tan</span>
             <span>built with a packet of milo at 2am</span>
-            <a href="#hello">back to top <ArrowUp size={13} aria-hidden="true" /></a>
+            <a href="#hello">back to top</a>
           </footer>
         </section>
       </main>

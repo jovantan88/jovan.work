@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Asterisk, X } from "lucide-react";
+import { X } from "lucide-react";
 import Scramble from "./Scramble";
 import styles from "./site.module.css";
 
 export type Act = { id: string; label: string };
 
-const pad = (n: number) => String(n).padStart(2, "0");
 const BAR = 18;
 
 /** Fixed instrument panel: wordmark, current act, nav, scroll gauge and Singapore time. */
@@ -79,10 +78,10 @@ export default function Hud({ acts }: { acts: Act[] }) {
         }}
       >
         <a href={`#${acts[0].id}`} className={styles.wordmark} onClick={() => setMenuOpen(false)}>
-          jovan<span>.work</span><Asterisk size={18} aria-hidden="true" />
+          jovan<span>.work</span>
         </a>
         <p className={styles.actLabel} aria-hidden="true">
-          <b>[{pad(active + 1)}/{pad(acts.length)}]</b> <Scramble key={current.id} text={current.label} />
+          <Scramble key={current.id} text={current.label} />
         </p>
         <button
           ref={menuButton}
@@ -102,14 +101,14 @@ export default function Hud({ acts }: { acts: Act[] }) {
               aria-current={current.id === act.id ? "location" : undefined}
               onClick={() => setMenuOpen(false)}
             >
-              {act.label}{act.id === "contact" && <ArrowUpRight size={13} aria-hidden="true" />}
+              {act.label}
             </a>
           ))}
         </nav>
       </header>
       <div className={styles.bottombar} aria-hidden="true">
         <span>scroll <span ref={gauge} /></span>
-        <span>sgt {time} · 1.35°n 103.82°e</span>
+        <span>sgt {time}  1.35°n 103.82°e</span>
       </div>
     </>
   );

@@ -24,12 +24,12 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "Jovan Tan — Developer · Applied AI & Analytics",
+  title: "Jovan Tan — Developer, Applied AI & Analytics",
   description:
     "Jovan Tan is a developer turning complex AI and data into products people actually use — from reinforcement-learning agents to an EdTech platform serving 2,000+ users.",
   metadataBase: new URL("https://jovan.work"),
   openGraph: {
-    title: "Jovan Tan — Developer · Applied AI & Analytics",
+    title: "Jovan Tan — Developer, Applied AI & Analytics",
     description:
       "A developer turning complex AI and data into products people actually use.",
     type: "website",

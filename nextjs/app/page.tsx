@@ -1,10 +1,9 @@
-import { Instrument_Serif } from "next/font/google";
+import { Barlow_Condensed } from "next/font/google";
 import AsciiSite from "./components/ascii/AsciiSite";
 
-const display = Instrument_Serif({
+const display = Barlow_Condensed({
   subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
+  weight: "600",
   variable: "--font-display",
   display: "swap",
 });

@@ -13,7 +13,8 @@
  *                             sky beside its card; birds, a boat and chimney smoke move through
  *                             it, and evening warms into a night of fireflies and falling stars.
  * On top, four objects sit where the page reserves room for them (DOM anchors):
- *   0 portrait of Jovan (from a cutout photo), 1 a puzzle cube that twists, 2 a waving hand,
+ *   0 portrait of Jovan (from a cutout photo), 1 a puzzle cube you can turn and solve (its
+ *     state lives in cube.ts), 2 a waving hand,
  *   3 the hero name, in 3D (from nameField.ts). The name has a pass of its own on a grid of
  *     half-size cells (uNamePass), which the blit lays over the main grid, so its letters get
  *     twice the rows at the same size.
@@ -21,11 +22,13 @@
  * dissolving edge scrambles through random glyphs.
  *
  * Glyph indices are printable ASCII minus 32 (space = 0), so any text can be drawn.
- * Field texture: r = glyph index, g = tone (0 ink, 1 rust), b = strength 0..1,
+ * Field texture: r = glyph index, g = tone (0 ink, 1 rust, 2..7 the cube's six sticker
+ * colours), b = strength 0..1,
  * a = 1 inverted, 0.25 / 0.375 the work vista (whose tints the blit paints per pixel).
  */
 
 import { BACKDROPS, LOGO_CAM } from "./journeyMath";
+import { CUBE_CAM, CUBE_FOCAL, CUBE_HALF, CUBE_PITCH } from "./cube";
 import { DECK_MAX_SHEETS } from "./deckMath";
 import { LOGO_AR, LOGO_TILE_H, LOGO_TILE_W } from "./logoField";
 
@@ -164,9 +167,97 @@ void main() {
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
+const fl = (n: number) => n.toFixed(4);
+
+/*
+ * The puzzle cube, all in characters: each cell casts one ray at it. It is three slabs: the
+ * layer that is turning, in its own frame, and what is left either side of it.
+ */
+const CUBE_GLSL = `
+uniform vec2 uCubeAng;       // how the cube is turned to the camera: pitch, yaw
+uniform vec3 uCubeTwist;     // the move under way: axis (0 x, 1 y, 2 z), layer (-1, 0, 1), angle
+uniform int uCubeState[54];  // each sticker's colour, 0..5 (see cube.ts)
+const float CUBE_PITCH = ${fl(CUBE_PITCH)}, CUBE_HALF = ${fl(CUBE_HALF)};
+const float CUBE_CAM = ${fl(CUBE_CAM)}, CUBE_FOCAL = ${fl(CUBE_FOCAL)};
+// a sticker: half its width and its corner radius. The plastic between two is wide enough to
+// take a cell or two, so the grid holds together at character size
+const float CUBE_STICKER = 0.205, CUBE_ROUND = 0.02;
+const int CUBE_WHITE = 2;    // the colour that prints as bare paper
+
+mat2 cubeRot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+// camera space to the cube's own
+vec3 cubeSpace(vec3 v) {
+  v.yz *= cubeRot(uCubeAng.x);
+  v.xz *= cubeRot(uCubeAng.y);
+  return v;
+}
+// into the turning layer's frame, where its stickers sit as they did before the move
+vec3 cubeTurn(vec3 v) {
+  mat2 m = cubeRot(uCubeTwist.z);
+  int ax = int(uCubeTwist.x);
+  if (ax == 0) v.yz *= m; else if (ax == 1) v.xz *= m; else v.xy *= m;
+  return v;
+}
+// a ray against the box lo..hi: how far along it enters (-1: it misses), and the face it enters by
+float cubeBox(vec3 ro, vec3 rd, vec3 lo, vec3 hi, out vec3 n) {
+  vec3 d = mix(rd, vec3(1e-5), lessThan(abs(rd), vec3(1e-5)));
+  vec3 t0 = (lo - ro) / d, t1 = (hi - ro) / d;
+  vec3 tn = min(t0, t1), tf = max(t0, t1);
+  float a = max(tn.x, max(tn.y, tn.z)), b = min(tf.x, min(tf.y, tf.z));
+  n = vec3(0.0);
+  if (a > b || b < 0.0) return -1.0;
+  if (a == tn.x) n.x = -sign(d.x); else if (a == tn.y) n.y = -sign(d.y); else n.z = -sign(d.z);
+  return a;
+}
+// Where a ray (in the cube's space) lands. po, no: the point and its face's normal as they
+// sit before the move under way, which is what the stickers are indexed by. turned: it landed
+// on the turning layer.
+float cubeHit(vec3 ro, vec3 rd, out vec3 po, out vec3 no, out bool turned) {
+  int ax = int(uCubeTwist.x);
+  float a0 = (uCubeTwist.y - 0.5) * CUBE_PITCH, a1 = (uCubeTwist.y + 0.5) * CUBE_PITCH;
+  vec3 lo = vec3(-CUBE_HALF), hi = vec3(CUBE_HALF), n;
+  lo[ax] = a0; hi[ax] = a1;
+  vec3 tro = cubeTurn(ro), trd = cubeTurn(rd);
+  float best = cubeBox(tro, trd, lo, hi, n);
+  po = tro + trd * best; no = n; turned = true;
+  float t;
+  if (a0 > -CUBE_HALF + 0.01) {
+    lo = vec3(-CUBE_HALF); hi = vec3(CUBE_HALF); hi[ax] = a0;
+    t = cubeBox(ro, rd, lo, hi, n);
+    if (t >= 0.0 && (best < 0.0 || t < best)) { best = t; po = ro + rd * t; no = n; turned = false; }
+  }
+  if (a1 < CUBE_HALF - 0.01) {
+    lo = vec3(-CUBE_HALF); hi = vec3(CUBE_HALF); lo[ax] = a1;
+    t = cubeBox(ro, rd, lo, hi, n);
+    if (t >= 0.0 && (best < 0.0 || t < best)) { best = t; po = ro + rd * t; no = n; turned = false; }
+  }
+  return best;
+}
+// Which sticker (0..53, as cube.ts numbers them) the point is on, or -1 on a face a turn has
+// opened up. inset: how far inside the sticker's rounded square it is (negative: on the plastic).
+int cubeSticker(vec3 po, vec3 no, out float inset) {
+  vec3 a = abs(no);
+  int ax = a.x > 0.5 ? 0 : a.y > 0.5 ? 1 : 2;
+  inset = -1.0;
+  if (abs(po[ax]) < CUBE_HALF - 0.01) return -1;
+  vec3 cell = clamp(floor(po / CUBE_PITCH + 0.5), -1.0, 1.0);
+  vec3 local = abs(po - cell * CUBE_PITCH);
+  vec2 q = (ax == 0 ? local.yz : ax == 1 ? local.xz : local.xy) - (CUBE_STICKER - CUBE_ROUND);
+  inset = CUBE_ROUND - length(max(q, 0.0)) - min(max(q.x, q.y), 0.0);
+  vec2 uv = ax == 0 ? cell.yz : ax == 1 ? cell.xz : cell.xy;
+  return (ax * 2 + (no[ax] > 0.0 ? 0 : 1)) * 9 + int(uv.x + 1.0) + 3 * int(uv.y + 1.0);
+}
+// how much light a face catches. The light stays put, up and to the left of the camera, so a
+// colour reads the same wherever the pointer is: you have to tell six of them apart
+float cubeLight(vec3 no, bool turned) {
+  vec3 l = cubeSpace(normalize(vec3(-0.55, 0.8, -0.75)));
+  if (turned) l = cubeTurn(l);
+  return max(dot(no, l), 0.0);
+}`;
+
 export const FIELD_UNIFORMS = [
   "uCell", "uView", "uT", "uMotion", "uBounds", "uObjRect", "uObjState", "uName", "uNameFrame", "uNamePass",
-  "uLoc", "uPtr", "uIntro", "uPortraitAspect", "uPortrait",
+  "uLoc", "uPtr", "uIntro", "uPortraitAspect", "uPortrait", "uCubeAng", "uCubeTwist", "uCubeState",
   "uMorph", "uMorphFx", "uWipeDir", "uRing", "uLogos", "uLogoCount",
   "uDeck", "uVista", "uPrintBox", "uPrintTile", "uPrintCount", "uPrintGlyph", "uPrintInk",
   "uRidge", "uRidgeMargin", "uRidgePass",
@@ -183,7 +274,7 @@ uniform float uMotion;       // 1 normally, 0 under reduced motion (no scramble,
 uniform float uBounds[6];    // screen y of each section's top (CSS px), then the last section's bottom
 uniform vec4 uObjRect[4];    // anchors: portrait, cube, hand, name (x, y, w, h in CSS px)
 uniform vec2 uObjState[4];   // presence 0..1, leaving 0..1
-uniform vec2 uLoc;           // about (cube) and contact (hand) scroll positions, in screens
+uniform vec2 uLoc;           // about and contact (the hand waves with it) scroll positions, in screens
 uniform highp sampler2D uName; // hero name: r = signed distance (line heights), g = rust
 uniform vec2 uNameFrame;     // that field's size in line heights; 0 until it is baked
 uniform int uNamePass;       // 1: this pass draws only the name, on the half-size grid
@@ -211,6 +302,7 @@ const int NOISE_G[${NOISE.length}] = int[${NOISE.length}](${list(NOISE)});
 const int NOISE_COUNT = ${NOISE.length};
 const int G_PLUS = ${g("+")}, G_DASH = ${g("-")}, G_HASH = ${g("#")}, G_EQ = ${g("=")};
 const int G_COLON = ${g(":")}, G_DOT = ${g(".")}, G_STAR = ${g("*")}, G_ZERO = ${g("0")}, G_ONE = ${g("1")};
+const int G_PCT = ${g("%")}, G_AMP = ${g("&")}, G_AT = ${g("@")}, G_SEMI = ${g(";")};
 
 struct Ink { float d; float s; int tone; int glyph; };   // density, strength, tone, explicit glyph (-1 = from density)
 
@@ -240,33 +332,38 @@ float smin(float a, float b, float k) {
 }
 
 // ---------------------------------------------------------------- objects (cube, hand)
-// The puzzle cube: 27 cubies. One layer at a time takes a full turn, so the faces always come
-// back solved; which layer turns changes from move to move.
-const float CUBE_PITCH = 0.52, CUBIE = 0.235, CUBIE_R = 0.065;
-const vec2 CUBE_MOVES[6] = vec2[6](vec2(0.0, 1.0), vec2(1.0, 1.0), vec2(2.0, -1.0),
-                                   vec2(0.0, -1.0), vec2(1.0, 0.0), vec2(2.0, 1.0));   // axis, layer
-vec3 gTwist;   // the move under way: axis (0 x, 1 y, 2 z), layer (-1, 0, 1), angle
+${CUBE_GLSL}
 
-float sdCubies(vec3 p) {
-  vec3 c = clamp(floor(p / CUBE_PITCH + 0.5), -1.0, 1.0);
-  return sdRoundBox(p - c * CUBE_PITCH, vec3(CUBIE), CUBIE_R);
-}
-// a point or direction in the turning layer, carried back to where it sits when solved
-vec3 untwist(vec3 v) {
-  mat2 m = rot(gTwist.z);
-  int ax = int(gTwist.x);
-  if (ax == 0) v.yz *= m; else if (ax == 1) v.xz *= m; else v.xy *= m;
-  return v;
-}
-// < 0 inside the turning layer
-float inTurn(vec3 p) {
-  int ax = int(gTwist.x);
-  float coord = ax == 0 ? p.x : ax == 1 ? p.y : p.z;
-  return abs(coord - gTwist.y * CUBE_PITCH) - 0.5 * CUBE_PITCH;
-}
-float sdCube(vec3 p) {
-  float w = inTurn(p);
-  return min(max(sdCubies(untwist(p)), w), max(sdCubies(p), -w));
+// The cube, all in characters. Each sticker is one character repeated, in its colour: which
+// character says how its face catches the light (# lit, % side on, & turned away). The white
+// ones are light marks on bare paper, and the plastic between them is @ in ink, so the grid
+// reads as dark lines.
+Ink renderCube(vec2 Q, vec4 rect) {
+  Ink o = Ink(0.0, 0.0, 0, -1);
+  vec2 c = rect.xy + rect.zw * 0.5;
+  float size = max(min(rect.z, rect.w), 1.0);
+  vec2 uv = (Q - c) / (0.5 * size);
+  uv.y = -uv.y;
+  if (dot(uv, uv) > 2.0) return o;
+  vec3 po, no;
+  bool turned;
+  if (cubeHit(cubeSpace(vec3(0.0, 0.0, -CUBE_CAM)), cubeSpace(normalize(vec3(uv, CUBE_FOCAL))), po, no, turned) < 0.0) return o;
+  float inset;
+  int k = cubeSticker(po, no, inset);
+  float lum = cubeLight(no, turned);
+  o.s = 0.94;
+  int level = lum > 0.6 ? 0 : lum > 0.28 ? 1 : 2;
+  o.glyph = G_AT;
+  o.d = 1.0;
+  if (k < 0 || inset <= 0.0) return o;
+  int colour = uCubeState[k];
+  if (colour == CUBE_WHITE) {
+    o.glyph = level == 0 ? G_DOT : level == 1 ? G_COLON : G_SEMI;
+    return o;
+  }
+  o.glyph = level == 0 ? G_HASH : level == 1 ? G_PCT : G_AMP;
+  o.tone = 2 + colour;
+  return o;
 }
 
 // an open hand, palm out, fingers spread so they read apart at cell size
@@ -282,16 +379,10 @@ float sdHand(vec3 p) {
   return d;
 }
 
-vec3 toObject(vec3 v, vec3 ang) {
-  v.yz *= rot(ang.x);
-  v.xz *= rot(ang.y);
-  return v;
-}
-
-float sdObject(int kind, vec3 p, vec3 ang) {
-  p = toObject(p, ang);
-  if (kind == 1) return sdCube(p);
-  // the hand waves from the wrist, a little larger than its unit sketch
+// the hand, turned by ang.xy and waving from the wrist by ang.z, a little larger than its sketch
+float sdObject(vec3 p, vec3 ang) {
+  p.yz *= rot(ang.x);
+  p.xz *= rot(ang.y);
   const float HS = 1.12;
   p.y += HS;
   p.xy *= rot(ang.z);
@@ -299,7 +390,7 @@ float sdObject(int kind, vec3 p, vec3 ang) {
   return sdHand(p / HS) * HS;
 }
 
-Ink renderObject(int kind, vec2 Q, vec4 rect, float spin) {
+Ink renderHand(vec2 Q, vec4 rect, float spin) {
   Ink o = Ink(0.0, 0.0, 0, -1);
   vec2 c = rect.xy + rect.zw * 0.5;
   float size = max(min(rect.z, rect.w), 1.0);
@@ -307,20 +398,9 @@ Ink renderObject(int kind, vec2 Q, vec4 rect, float spin) {
   uv.y = -uv.y;
   if (dot(uv, uv) > 1.8) return o;
 
-  // cube: seen from above at three-quarters, turning slowly, with a layer twist every half
-  // screen of scrolling (and every eight seconds or so on its own); hand: waves hello,
-  // turning a little so it reads as 3D, and scrolling waves it too
-  vec3 ang = kind == 1
-    ? vec3(0.55 + 0.12 * sin(spin * 0.9 + uT * 0.2), 0.75 + spin * 0.7 + uT * 0.12, 0.0)
-    : vec3(0.18 * sin(spin * 0.8 + uT * 0.25), 0.45 * sin(spin * 1.1 + uT * 0.3), 0.3 * sin(uT * 3.4) + 0.3 * sin(spin * 2.2));
-  if (kind == 1) {
-    float s = max(spin, 0.0) * 2.0 + uT * 0.12;
-    float m = floor(s);
-    vec2 mv = CUBE_MOVES[int(mod(m, 6.0))];
-    float dir = mod(m, 2.0) < 1.0 ? 1.0 : -1.0;
-    gTwist = vec3(mv, dir * 2.0 * PI * smoothstep(0.2, 0.8, s - m));
-  }
-  // the pointer tilts the object a little
+  // it waves hello, turning a little so it reads as 3D, and scrolling waves it too
+  vec3 ang = vec3(0.18 * sin(spin * 0.8 + uT * 0.25), 0.45 * sin(spin * 1.1 + uT * 0.3), 0.3 * sin(uT * 3.4) + 0.3 * sin(spin * 2.2));
+  // the pointer tilts it a little
   vec2 tilt = uPtr.z * clamp((uPtr.xy - c) / size, -1.0, 1.0);
   ang.x += tilt.y * 0.5;
   ang.y += tilt.x * 0.6;
@@ -330,17 +410,17 @@ Ink renderObject(int kind, vec2 Q, vec4 rect, float spin) {
   float t = 0.0;
   bool hit = false;
   for (int i = 0; i < 64; i++) {
-    float d = sdObject(kind, ro + rd * t, ang);
+    float d = sdObject(ro + rd * t, ang);
     if (d < 0.002) { hit = true; break; }
-    t += d * 0.85;                               // the cubies' field is a bound, not exact
+    t += d * 0.85;                               // the blended field is a bound, not exact
     if (t > 8.0) break;
   }
   if (!hit) return o;
 
   vec3 p = ro + rd * t;
   const vec2 e = vec2(0.002, -0.002);
-  vec3 n = normalize(e.xyy * sdObject(kind, p + e.xyy, ang) + e.yyx * sdObject(kind, p + e.yyx, ang) +
-                     e.yxy * sdObject(kind, p + e.yxy, ang) + e.xxx * sdObject(kind, p + e.xxx, ang));
+  vec3 n = normalize(e.xyy * sdObject(p + e.xyy, ang) + e.yyx * sdObject(p + e.yyx, ang) +
+                     e.yxy * sdObject(p + e.yxy, ang) + e.xxx * sdObject(p + e.xxx, ang));
   // light comes from the top-left, or from the pointer when it is around
   vec3 lp = vec3(clamp((uPtr.xy - c) / size, -1.5, 1.5) * vec2(2.0, -2.0), -1.4);
   vec3 l = normalize(mix(vec3(-0.6, 0.75, -0.7), lp, uPtr.z));
@@ -348,35 +428,11 @@ Ink renderObject(int kind, vec2 Q, vec4 rect, float spin) {
   float spec = pow(max(dot(reflect(-l, n), -rd), 0.0), 18.0);
   float lum = clamp(0.08 + 0.8 * diff + 0.45 * spec, 0.0, 1.0);
   float rim = 1.0 - abs(dot(n, rd));
-  // on paper the shadow carries the ink; lit faces stay light but never vanish. The hand is
   // mostly one flat palm facing out, so it is inked solid and shaded on top, with a dark rim
-  // to hold its outline.
-  o.d = kind == 2
-    ? clamp(0.5 + 0.38 * (1.0 - lum) + rim * 0.3, 0.0, 1.0)
-    : clamp(mix(0.22, 1.0, 1.0 - lum) + rim * rim * 0.15, 0.0, 1.0);
+  // to hold its outline
+  o.d = clamp(0.5 + 0.38 * (1.0 - lum) + rim * 0.3, 0.0, 1.0);
   o.s = 0.94;
-  o.tone = kind == 2 ? 1 : 0;
-  if (kind == 1) {
-    // Which face of which cubie: in the turning layer, look from where it sits when solved.
-    // Each outer face has an inset sticker: rust on top and on the left and right, paper on the
-    // bottom, front and back, so the sides alternate as it turns and every view shows both.
-    // The plastic round the stickers, and the insides a twist opens up, stay ink, so the grid
-    // reads as thick dark lines.
-    vec3 po = toObject(p, ang), no = toObject(n, ang);
-    if (inTurn(po) < 0.0) { po = untwist(po); no = untwist(no); }
-    vec3 a = abs(no);
-    int ax = a.x > a.y && a.x > a.z ? 0 : a.y > a.z ? 1 : 2;
-    float sgn = no[ax] > 0.0 ? 1.0 : -1.0;
-    vec3 cell = clamp(floor(po / CUBE_PITCH + 0.5), -1.0, 1.0);
-    vec3 local = abs(po - cell * CUBE_PITCH);
-    local[ax] = 0.0;
-    bool sticker = cell[ax] == sgn && a[ax] > 0.9 && max(local.x, max(local.y, local.z)) < CUBIE - 0.06;
-    bool rust = (ax == 1 && sgn > 0.0) || ax == 0;
-    o.d = !sticker ? clamp(0.85 + 0.15 * (1.0 - lum), 0.0, 1.0)
-        : rust ? mix(0.42, 0.85, 1.0 - lum)
-        : mix(0.1, 0.55, 1.0 - lum);
-    o.tone = sticker && rust ? 1 : 0;
-  }
+  o.tone = 1;
   return o;
 }
 
@@ -457,9 +513,9 @@ Ink renderName(vec2 Q, vec4 rect, ivec2 ic) {
   vec3 ro = vec3(uv, -NAME_DIST), rd = vec3(0.0, 0.0, 1.0);
   ro.xz *= ry; rd.xz *= ry;
   ro.yz *= rx; rd.yz *= rx;
-  // Instrument Serif's hairlines are far thinner than a cell: thicken every stroke (by a
-  // third of a row, in line heights) so none of them drops out between rows
-  float bold = 0.34 * uCell.y / unit;
+  // thicken every stroke a touch (an eighth of a row, in line heights) so the thinner joins
+  // never drop out between rows
+  float bold = 0.12 * uCell.y / unit;
 
   float t = 0.0;
   vec2 r = vec2(1e9, 0.0);
@@ -1052,7 +1108,8 @@ void main() {
     Ink o;
     if (k == 0) o = renderPortrait(Q, rect, ic);
     else if (k == 3) o = renderName(Q, rect, ic);
-    else o = renderObject(k, Q, rect, k == 1 ? uLoc.x : uLoc.y);
+    else if (k == 1) o = renderCube(Q, rect);
+    else o = renderHand(Q, rect, uLoc.y);
     if (o.s <= 0.0) continue;
     if (uMotion > 0.0 && st.x < 0.999 && h1 > st.x - 0.12) o.glyph = noiseGlyph(ic, 0);
     ink = o;
@@ -1099,6 +1156,12 @@ out vec4 outColor;
 
 ${NOISE_GLSL}
 ${VISTA_GLSL}
+
+// the cube's inks, for tones 2..7: +x, -x, +y, -y, +z, -z. Opposite faces are the classic
+// pairs; +y is the white one, which the field prints in plain ink instead
+const vec3 CUBE_COLORS[6] = vec3[6](
+  vec3(0.792, 0.176, 0.161), vec3(0.918, 0.451, 0.086), vec3(0.08, 0.08, 0.075),
+  vec3(0.831, 0.627, 0.0), vec3(0.110, 0.365, 0.757), vec3(0.106, 0.541, 0.290));
 
 // ---------------------------------------------------------------- the work vista, per pixel
 // Every edge is antialiased over a device pixel, so the ridges, the waterline and the fall of
@@ -1170,8 +1233,8 @@ float clearAt(ivec2 c) { float a = texelFetch(uField, c, 0).a; return a > 0.31 &
 vec3 stamp(vec3 col, vec4 cell, highp sampler2D atlas, ivec2 cellDev, ivec2 o, bool inv, float wash) {
   int g = int(cell.r * 255.0 + 0.5);
   float m = max(texelFetch(atlas, ivec2(g * cellDev.x + o.x, o.y), 0).a, wash);
-  bool rust = int(cell.g * 255.0 + 0.5) == 1;
-  vec3 fg = rust ? (inv ? uRustInv : uRust) : (inv ? uPaper : uInk);
+  int tone = int(cell.g * 255.0 + 0.5);
+  vec3 fg = tone >= 2 ? CUBE_COLORS[min(tone - 2, 5)] : tone == 1 ? (inv ? uRustInv : uRust) : (inv ? uPaper : uInk);
   return mix(col, fg, m * cell.b);
 }
 

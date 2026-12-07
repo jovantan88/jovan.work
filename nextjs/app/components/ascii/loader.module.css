@@ -1,4 +1,4 @@
-/* The first-load screen: ink on paper, like the rest of the site; it lifts away once the stage is ready. */
+/* The first-load screen: ink on plain paper, like the rest of the site; it lifts away once the stage is ready. */
 .loader {
   position: fixed;
   inset: 0;
@@ -19,8 +19,6 @@
 .loader[data-lifting] .inner { animation: rise 0.8s cubic-bezier(0.7, 0, 0.2, 1) forwards; }
 
 .inner { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.kicker { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rust); }
-.kicker span { color: var(--muted); }
 .art {
   margin: 0;
   font: 700 clamp(11px, 2.4vw, 15px)/1.15 var(--mono);
