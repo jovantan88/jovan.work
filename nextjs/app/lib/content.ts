@@ -216,7 +216,7 @@ export const EXPERIENCES: Experience[] = [
     company: "PitchMe",
     period: "Nov 2026 — Present",
     desc:
-      "Where I am now. Building across the full stack, from the interface down to the backend.",
+      "Building across the full stack, from the interface down to the backend. I do this alongside leading tech at Reflexion.",
     skills: ["Full-stack engineering"],
   },
   {
