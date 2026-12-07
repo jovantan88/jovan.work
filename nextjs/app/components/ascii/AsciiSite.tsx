@@ -43,7 +43,7 @@ const SIDES = [
     label: "human",
     file: "human.txt",
     text: "you'd never know but i got rejected from all the unis i applied for during my first year. after that, i've been grinding my ass off and building my portfolio. now i'm in NUS! okay on a more chill note, outside of coding, i've been trying to get myself into different stuff like running and cooking. i hope to run a marathon someday!",
-    skills: ["Singapore", "NUS Business AI Systems", "hackathons", "side quests", "larping"],
+    skills: ["Singapore", "NUS Business AI Analytics", "hackathons", "side quests", "larping"],
   },
 ];
 
@@ -93,9 +93,7 @@ export default function AsciiSite({ className }: { className?: string }) {
           </div>
           <div className={styles.portrait} data-anchor="portrait" role="img" aria-label="Jovan, drawn in text characters" />
           <div className={styles.heroMeta}>
-            <span>{SITE.location}, NUS Business AI Systems</span>
-            <span>portfolio v6, 2026</span>
-            <span>scroll<span className={styles.caret}>_</span></span>
+            <span>{SITE.location}, NUS Business AI Analytics</span>
           </div>
         </section>
 

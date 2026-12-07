@@ -27,7 +27,6 @@ export default function Journey() {
     const rail = Array.from(section.querySelectorAll<HTMLElement>("[data-rail]"));
     const fill = section.querySelector<HTMLElement>("[data-rail-fill]");
     const intro = section.querySelector<HTMLElement>("[data-journey-intro]");
-    const counter = section.querySelector<HTMLElement>("[data-journey-count]");
     const railBox = section.querySelector<HTMLElement>("[data-journey-rail]");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches && !reduced;
@@ -73,16 +72,14 @@ export default function Journey() {
       if (index !== active) {
         active = index;
         rail.forEach((item, i) => item.toggleAttribute("data-active", i === index));
-        if (counter) counter.textContent = `${index + 1} / ${count}`;
       }
       if (fill) fill.style.transform = `scaleX(${clamp01((pe + 1) / count).toFixed(4)})`;
       if (intro) {
         const gone = smooth((p - P_START) / INTRO_SPAN);
         intro.style.opacity = (1 - gone).toFixed(3);
         intro.style.transform = `translateY(${(-gone * 70).toFixed(1)}px)`;
-        // the rail and counter take over once the title has gone
+        // the rail takes over once the title has gone
         if (railBox) railBox.style.opacity = gone.toFixed(3);
-        if (counter?.parentElement) counter.parentElement.style.opacity = gone.toFixed(3);
       }
     };
 
@@ -136,7 +133,6 @@ export default function Journey() {
             ))}
           </ol>
         </div>
-        <p className={styles.journeyCount} aria-hidden="true"><span data-journey-count>1 / {count}</span></p>
 
         <ol className={styles.stops}>
           {EXPERIENCES.map((experience, index) => (

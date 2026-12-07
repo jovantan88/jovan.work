@@ -17,7 +17,7 @@ export const BACKDROPS = 4;         // backdrops the shader knows, used in turn
 export const LOGO_CAM = { dist: 3.2, focal: 2.0 };
 export const LOGO_FILL = (LOGO_AR / 2) * (LOGO_CAM.focal / LOGO_CAM.dist);
 export const NARROW = 900;          // below this width the card sits under the logo
-export const CARD_BOTTOM = 76;      // narrow: the card hangs this far above the bottom, clear of the counter
+export const CARD_BOTTOM = 76;      // narrow: the card hangs this far above the bottom, clear of the bottom edge
 
 /** Narrow screens: the logo fills the room between the section head and the current card. */
 export type NarrowLayout = { headBottom: number; cardHeights: number[] };

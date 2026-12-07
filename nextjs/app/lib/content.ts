@@ -115,7 +115,7 @@ export const ABOUT = {
   eyebrow: "About me",
   heading: "I build to learn, and learn to build better.",
   body:
-    "I'm a 21-year-old developer who loves figuring out how things work. I'll be matriculating into NUS Business AI Systems, but my curiosity already takes me everywhere. From full-stack web development to the depths of reinforcement learning. I treat every project as a way to get sharper.",
+    "I'm a 21-year-old developer who loves figuring out how things work. I'll be matriculating into NUS Business AI Analytics, but my curiosity already takes me everywhere. From full-stack web development to the depths of reinforcement learning. I treat every project as a way to get sharper.",
   achievements: [
     {
       title: "2nd Place — IMDA Solid Pods Hackathon",
@@ -202,6 +202,15 @@ export type Experience = {
 };
 
 export const EXPERIENCES: Experience[] = [
+  {
+    role: "Tech Lead",
+    company: "Reflexion",
+    period: "Nov 2026 — Present",
+    desc:
+      "Leading tech at an ageing-tech startup building Dearly, a voice-first AI companion for older adults and their caregivers: the apps, the backend and the voice pipeline. Reflexion is incubated at BLOCK71 and has won HealthHack 2025, TigerLaunch Asia 2026 (regional) and Mapletree Budding Entrepreneurs 2026.",
+    skills: ["Voice AI", "AI agents", "Full-stack engineering", "Accessibility"],
+    link: { label: "see the Dearly demo", href: "https://dearly-theta-one.vercel.app/" },
+  },
   {
     role: "Full Stack Engineer",
     company: "PitchMe",

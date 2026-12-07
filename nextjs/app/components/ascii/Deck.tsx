@@ -28,7 +28,6 @@ export default function Deck({ title }: { title: ReactNode }) {
     const stage = track.firstElementChild as HTMLElement | null;
     const sheets = Array.from(track.querySelectorAll<HTMLElement>("[data-sheet]"));
     const rail = Array.from(track.querySelectorAll<HTMLElement>("[data-deck-rail]"));
-    const counter = track.querySelector<HTMLElement>("[data-deck-count]");
     const chrome = Array.from(track.querySelectorAll<HTMLElement>("[data-deck-chrome]"));
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0, active = -1, night = false;
@@ -57,12 +56,11 @@ export default function Deck({ title }: { title: ReactNode }) {
       if (index !== active) {
         active = index;
         rail.forEach((item, i) => item.toggleAttribute("data-active", i + 1 === index));
-        if (counter) counter.textContent = `${Math.max(1, index)} / ${SHEETS - 1}`;
       }
-      // once night has fallen, the rail and counter switch to ink
+      // once night has fallen, the rail switches to ink
       const dark = skyAt(pe, SHEETS).night > 0.6;
       if (dark !== night) { night = dark; stage.toggleAttribute("data-night", dark); }
-      // the rail and counter come in once the cover starts to turn
+      // the rail comes in once the cover starts to turn
       const on = Math.min(1, Math.max(0, (pe - 0.3) / 0.4)).toFixed(3);
       chrome.forEach(el => { el.style.opacity = on; });
     };
@@ -137,7 +135,6 @@ export default function Deck({ title }: { title: ReactNode }) {
             </button>
           ))}
         </nav>
-        <p className={styles.deckCount} data-deck-chrome aria-hidden="true"><span data-deck-count>1 / {SHEETS - 1}</span></p>
       </div>
     </div>
   );
