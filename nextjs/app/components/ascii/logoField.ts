@@ -41,6 +41,9 @@ function drawCode(ctx: CanvasRenderingContext2D, w: number, h: number) {
 
 /** Logos by company name (as in EXPERIENCES). */
 const LOGOS: Record<string, LogoSpec> = {
+  // Reflexion: the mark on its own (the thin serif wordmark and its tagline would be mush at
+  // this size), with its orange figure and star in rust
+  Reflexion: { src: "/logos/reflexion.webp", ink: p => p.a > 0.5, rust: p => p.r - p.b > 0.3 },
   // white on black; the full stop in rust
   PitchMe: { src: "/logos/pitchme.webp", ink: p => luma(p) > 0.5, rust: p => p.u > 0.91 },
   // the white mark off its purple tile
